@@ -1,3 +1,4 @@
+print("Available columns:", df.columns)
 import gradio as gr
 import pandas as pd
 
