@@ -6,7 +6,7 @@ import pandas as pd
 df = pd.read_csv("usda_nutrition_data.csv")
 
 # Clean up columns if needed
-df.fillna("N/A", df = df.fillna(value={col: "N/A" if df[col].dtype == "object" else 0 for col in df.columns})
+df.fillna("N/A", inplace=True)
 
 # Create dropdown list
 food_names = sorted(df['Food'].unique().tolist())
