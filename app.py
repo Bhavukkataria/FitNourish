@@ -1,25 +1,25 @@
 import gradio as gr
 import pandas as pd
 
-# Load your USDA data
+# Load USDA CSV data
 df = pd.read_csv("usda_nutrition_data.csv")
 print("Available columns:", df.columns)
 
-# Clean up columns if needed
+# Fill missing values to avoid errors
 df.fillna("N/A", inplace=True)
 
-# Create dropdown list
-food_names = sorted(df['Food'].unique().tolist())
+# Get unique food names
+food_names = sorted(df['Food Name'].unique().tolist())
 
-# Function to return nutrition info
+# Function to get nutrition info
 def get_nutrition(food_name):
-    row = df[df['Food'] == food_name]
+    row = df[df['Food Name'] == food_name]
     if row.empty:
         return "Food item not found."
 
     result = f"**Nutrition Info for {food_name}:**\n\n"
     for col in row.columns:
-        if col != "Food":
+        if col != "Food Name":
             result += f"- {col}: {row.iloc[0][col]}\n"
     return result
 
@@ -31,9 +31,9 @@ with gr.Blocks() as demo:
     output = gr.Markdown()
 
     def search_food(query):
-        matches = df[df['Food'].str.contains(query, case=False, na=False)]
+        matches = df[df['Food Name'].str.contains(query, case=False, na=False)]
         if not matches.empty:
-            return sorted(matches['Food'].tolist())
+            return sorted(matches['Food Name'].tolist())
         return ["No matches found"]
 
     search.change(fn=search_food, inputs=search, outputs=dropdown)
