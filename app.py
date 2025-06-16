@@ -23,10 +23,13 @@ def get_nutrition(food_name):
     return result
 
 # Function to update dropdown based on search
+import difflib
+
 def search_food(query):
-    matches = df[df['Food Name'].str.contains(query, case=False)]
-    if not matches.empty:
-        return sorted(matches['Food Name'].tolist())
+    # Get best match even if spelling is a little off
+    matches = difflib.get_close_matches(query, food_names, n=5, cutoff=0.4)
+    if matches:
+        return matches
     return ["No matches found"]
 
 # Gradio interface
