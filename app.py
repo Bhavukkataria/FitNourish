@@ -5,6 +5,13 @@ import pandas as pd
 df = pd.read_csv("usda_nutrition_data.csv")
 df.fillna("N/A", inplace=True)
 
+# Print columns to verify
+print("Available columns:", df.columns)
+
+# Make sure column name is correct: 'Food Name'
+if 'Food Name' not in df.columns:
+    raise ValueError("Column 'Food Name' not found in CSV!")
+
 # Prepare the list of food names
 food_names = sorted(df['Food Name'].unique().tolist())
 
@@ -22,8 +29,8 @@ def get_nutrition(food_name):
 
 # Gradio UI
 with gr.Blocks() as demo:
-    gr.Markdown("## 🍽️ FitNourish – Food Nutrition Search")
-
+    gr.Markdown("## 🍽️ FitNourish – Food Nutrition Finder")
+    
     dropdown = gr.Dropdown(choices=food_names, label="Select a food item")
     output = gr.Markdown()
 
