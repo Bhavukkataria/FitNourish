@@ -9,7 +9,7 @@ df = pd.read_csv("usda_nutrition_data.csv")
 df.fillna("N/A", inplace=True)
 
 # Create dropdown list
-food_names = sorted(df['description'].unique().tolist())
+food_names = sorted(df['Food'].unique().tolist())
 
 # Function to return nutrition info
 def get_nutrition(food_name):
