@@ -1,36 +1,42 @@
 import gradio as gr
 import pandas as pd
 
-# Load your USDA nutrition data
+# Load your USDA data
 df = pd.read_csv("usda_nutrition_data.csv")
 
-# Clean food names for easy matching
-df["Food Name"] = df["Food Name"].str.lower()
+# Clean up columns if needed
+df.fillna("N/A", inplace=True)
 
-# Search function
-def search_food(food_name):
-    food_name = food_name.strip().lower()
-    match = df[df["Food Name"].str.contains(food_name)]
+# Create dropdown list
+food_names = sorted(df['description'].unique().tolist())
 
-    if match.empty:
-        return "Food not found. Please try another name."
+# Function to return nutrition info
+def get_nutrition(food_name):
+    row = df[df['description'] == food_name]
+    if row.empty:
+        return "Food item not found."
 
-    result = match.iloc[0]
-    return (
-        f"🍽 **Food**: {result['Food Name'].title()}\n"
-        f"🔥 **Calories**: {result['Calories']} kcal\n"
-        f"💪 **Protein**: {result['Protein (g)']} g\n"
-        f"🥑 **Fat**: {result['Fat (g)']} g\n"
-        f"🍞 **Carbs**: {result['Carbohydrates (g)']} g"
-    )
+    result = f"**Nutrition Info for {food_name}:**\n\n"
+    for col in row.columns:
+        if col != "description":
+            result += f"- {col.capitalize()}: {row.iloc[0][col]}\n"
+    return result
 
-# Gradio UI
-demo = gr.Interface(
-    fn=search_food,
-    inputs=gr.Textbox(label="Enter Food Name"),
-    outputs="markdown",
-    title="🍎 FitNourish Nutrition Checker",
-    description="Type a food name to see its nutritional value. Built using USDA data."
-)
+# Gradio interface
+with gr.Blocks() as demo:
+    gr.Markdown("## 🍽️ FitNourish – Food Nutrition Search")
+    search = gr.Textbox(label="🔍 Search food name", placeholder="e.g., rice, chicken, hummus...")
+    dropdown = gr.Dropdown(choices=food_names, label="Or select from the list")
+    output = gr.Markdown()
+
+    def search_food(query):
+        # Match any food that contains the query
+        matches = df[df['description'].str.contains(query, case=False)]
+        if not matches.empty:
+            return sorted(matches['description'].tolist())
+        return ["No matches found"]
+
+    search.change(fn=search_food, inputs=search, outputs=dropdown)
+    dropdown.change(fn=get_nutrition, inputs=dropdown, outputs=output)
 
 demo.launch()
