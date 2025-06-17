@@ -13,14 +13,20 @@ food_names = sorted(df["Food Name"].unique().tolist())
 # Evaluation functions
 # ------------------------
 
-def verdict(row, goal):
+def to_float(val):
     try:
-        cal = float(row["Calories"])
-        prot = float(row["Protein (g)"])
-        fat = float(row["Fat (g)"])
-        carbs = float(row["Carbohydrates (g)"])
+        return float(val)
     except:
-        return "⚠️ Unable to calculate recommendation."
+        return None
+
+def verdict(row, goal):
+    cal = to_float(row["Calories"])
+    prot = to_float(row["Protein (g)"])
+    fat = to_float(row["Fat (g)"])
+    carbs = to_float(row["Carbohydrates (g)"])
+
+    if None in [cal, prot, fat, carbs]:
+        return "⚠️ Unable to calculate due to missing values."
 
     if goal == "High‑Protein" and prot >= 15:
         return "✅ High-protein food 💪"
@@ -31,6 +37,7 @@ def verdict(row, goal):
     if goal == "Cutting" and cal <= 150:
         return "✅ Suitable for cutting 🥦"
     return "ℹ️ General fitness food"
+
 
 def macro_chart(row):
     try:
