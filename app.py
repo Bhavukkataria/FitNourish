@@ -1,128 +1,96 @@
 import gradio as gr
 import pandas as pd
-import difflib
 import matplotlib.pyplot as plt
 
-# 1️⃣  Load combined data
+# Load merged dataset
 df = pd.read_csv("fitnourish_combined_data.csv")
 df.fillna("N/A", inplace=True)
 
-# 2️⃣  Hinglish / alias map
-alias_map = {
-    "dahi": "Yogurt",
-    "chawal": "Rice",
-    "aloo": "Potato",
-    "paneer": "Paneer",
-    "roti": "Chapati",
-    "rajma": "Kidney beans",
-    "anda": "Egg",
-    "poha": "Flattened rice",
-    "ragi": "Finger Millet (Ragi)",
-    "bajra": "Pearl Millet (Bajra)",
-    "jowar": "Sorghum (Jowar)",
-    "dal": "Lentils",
-    "chaach": "Buttermilk",
-    "ghee": "Ghee",
-    "haldi": "Turmeric"
-}
-
+# Sort dropdown list
 food_names = sorted(df["Food Name"].unique().tolist())
 
-# 3️⃣  Helper: find best‑match row
-def find_food(query: str):
-    q = query.strip().lower()
-    # alias check
-    mapped = alias_map.get(q)
-    if mapped:
-        row = df[df["Food Name"].str.lower() == mapped.lower()]
-        if not row.empty:
-            return row.iloc[0]
-    # fuzzy best match
-    matches = difflib.get_close_matches(q, df["Food Name"].str.lower(), n=1, cutoff=0.4)
-    if matches:
-        row = df[df["Food Name"].str.lower() == matches[0]]
-        if not row.empty:
-            return row.iloc[0]
-    return None
+# ------------------------
+# Evaluation functions
+# ------------------------
 
-# 4️⃣  Evaluation helpers
 def verdict(row, goal):
-    cal   = float(row["Calories"])
-    prot  = float(row["Protein (g)"])
-    fat   = float(row["Fat (g)"])
-    carbs = float(row["Carbohydrates (g)"])
+    try:
+        cal = float(row["Calories"])
+        prot = float(row["Protein (g)"])
+        fat = float(row["Fat (g)"])
+        carbs = float(row["Carbohydrates (g)"])
+    except:
+        return "⚠️ Unable to calculate recommendation."
 
     if goal == "High‑Protein" and prot >= 15:
-        return "✅ Good high‑protein choice 💪"
+        return "✅ High-protein food 💪"
     if goal == "Low‑Fat" and fat <= 5:
-        return "✅ Low‑fat friendly 🥗"
+        return "✅ Low-fat choice 🥗"
     if goal == "Bulking" and cal >= 300:
-        return "✅ Calorie‑dense for bulking 🍚"
+        return "✅ Great for bulking 🍚"
     if goal == "Cutting" and cal <= 150:
-        return "✅ Low‑calorie cutting option 🥦"
-    return "ℹ️ Fits general diet"
+        return "✅ Suitable for cutting 🥦"
+    return "ℹ️ General fitness food"
 
 def macro_chart(row):
-    labels = ["Calories", "Protein (g)", "Fat (g)", "Carbs (g)"]
-    values = [
-        float(row["Calories"]),
-        float(row["Protein (g)"]),
-        float(row["Fat (g)"]),
-        float(row["Carbohydrates (g)"])
-    ]
-    fig, ax = plt.subplots()
-    ax.bar(labels, values)
-    ax.set_ylabel("Amount")
-    ax.set_title("Macro Breakdown")
-    for i, v in enumerate(values):
-        ax.text(i, v + max(values)*0.02, f"{v:.1f}", ha='center')
-    plt.tight_layout()
-    return fig
+    try:
+        labels = ["Calories", "Protein (g)", "Fat (g)", "Carbs (g)"]
+        values = [
+            float(row["Calories"]),
+            float(row["Protein (g)"]),
+            float(row["Fat (g)"]),
+            float(row["Carbohydrates (g)"])
+        ]
+        fig, ax = plt.subplots()
+        ax.bar(labels, values, color=["#FFC300", "#28B463", "#FF5733", "#5DADE2"])
+        ax.set_ylabel("Amount")
+        ax.set_title("Macro Breakdown")
+        for i, v in enumerate(values):
+            ax.text(i, v + max(values)*0.02, f"{v:.1f}", ha='center')
+        plt.tight_layout()
+        return fig
+    except:
+        return None
 
-# 5️⃣  Main inference fn
-def show_nutrition(text_in, dropdown_in, goal):
-    # Decide input priority: use textbox if filled, otherwise dropdown
-    query = text_in.strip() if text_in.strip() else dropdown_in
+# ------------------------
+# Main function
+# ------------------------
 
-    if not query:
-        return "❌ Please enter or select a food item.", None
+def show_nutrition(food_name, goal):
+    if not food_name:
+        return "❌ Please select a food item.", None
 
-    row = find_food(query)
-    if row is None:
-        return f"❌ Food item not found: `{query}`", None
+    row = df[df["Food Name"] == food_name]
+    if row.empty:
+        return f"❌ Food item not found: {food_name}", None
 
-    # markdown table
+    row = row.iloc[0]
     md = f"### **{row['Food Name']}**  \n"
     md += f"*Source:* {row['Source']}  \n\n"
     md += "| Nutrient | Value |\n|---|---|\n"
     md += f"| Calories | {row['Calories']} kcal |\n"
     md += f"| Protein | {row['Protein (g)']} g |\n"
     md += f"| Fat | {row['Fat (g)']} g |\n"
-    md += f"| Carbs | {row['Carbohydrates (g)']} g |\n\n"
+    md += f"| Carbohydrates | {row['Carbohydrates (g)']} g |\n\n"
     md += verdict(row, goal)
 
     return md, macro_chart(row)
 
+# ------------------------
+# Gradio UI
+# ------------------------
 
-# 6️⃣  Build Gradio interface
 with gr.Blocks() as demo:
-    gr.Markdown("## 🥗 **FitNourish** – Smart Food Nutrition with Gym Goals")
+    gr.Markdown("## 🥗 **FitNourish** – Nutrition Info for Indian & Global Foods")
+    gr.Markdown("Select a food and your fitness goal to view smart nutrition details.")
 
-    with gr.Row():
-        txt = gr.Textbox(label="🔍 Type food (English or Hinglish)", placeholder="e.g. dahi, paneer, egg")
-        drop = gr.Dropdown(choices=food_names, label="📋 Or pick from list")
+    dropdown = gr.Dropdown(choices=food_names, label="📋 Select a food item")
+    goal = gr.Radio(choices=["None", "High‑Protein", "Low‑Fat", "Bulking", "Cutting"], value="None", label="🏋️ Goal Filter")
 
-    goal = gr.Radio(
-        choices=["None", "High‑Protein", "Low‑Fat", "Bulking", "Cutting"],
-        value="None",
-        label="🏋️ Goal Filter"
-    )
+    out_md = gr.Markdown()
+    out_plot = gr.Plot()
 
-    out_md  = gr.Markdown()
-    out_fig = gr.Plot()
-
-    txt.submit(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
-    drop.change(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
-    goal.change(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
+    dropdown.change(fn=show_nutrition, inputs=[dropdown, goal], outputs=[out_md, out_plot])
+    goal.change(fn=show_nutrition, inputs=[dropdown, goal], outputs=[out_md, out_plot])
 
 demo.launch()
