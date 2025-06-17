@@ -1,39 +1,66 @@
 import gradio as gr
 import pandas as pd
+import difflib
 
-# Load the CSV file
+# Load the merged dataset
 df = pd.read_csv("fitnourish_combined_data.csv")
 df.fillna("N/A", inplace=True)
 
-# Print columns to verify
-print("Available columns:", df.columns)
+# 🧠 Hinglish alias mapping
+alias_map = {
+    "dahi": "Yogurt",
+    "chawal": "Rice",
+    "aloo": "Potato",
+    "paneer": "Paneer",
+    "roti": "Chapati",
+    "rajma": "Kidney beans",
+    "anda": "Egg",
+    "poha": "Flattened rice",
+    "ragi": "Finger Millet (Ragi)",
+    "bajra": "Pearl Millet (Bajra)",
+    "jowar": "Sorghum (Jowar)",
+    "dal": "Lentils",
+    "chaach": "Buttermilk",
+    "ghee": "Ghee",
+    "haldi": "Turmeric"
+    # Add more as needed
+}
 
-# Make sure column name is correct: 'Food Name'
-if 'Food Name' not in df.columns:
-    raise ValueError("Column 'Food Name' not found in CSV!")
-
-# Prepare the list of food names
-food_names = sorted(df['Food Name'].unique().tolist())
-
-# Function to return nutrition info
-def get_nutrition(food_name):
-    row = df[df['Food Name'] == food_name]
-    if row.empty:
-        return "Food item not found."
+# 🍱 Smart search function
+def get_nutrition(query):
+    query = query.strip().lower()
     
-    result = f"**Nutrition Info for {food_name}:**\n\n"
-    for col in row.columns:
+    # Step 1: Check alias map
+    mapped_name = alias_map.get(query)
+
+    # Step 2: Exact or fuzzy match
+    if mapped_name:
+        match = df[df['Food Name'].str.lower() == mapped_name.lower()]
+    else:
+        close = difflib.get_close_matches(query, df['Food Name'].str.lower().tolist(), n=1, cutoff=0.4)
+        if not close:
+            return "❌ Food item not found."
+        match = df[df['Food Name'].str.lower() == close[0]]
+
+    if match.empty:
+        return "❌ Food item not found."
+
+    # Step 3: Display formatted result
+    row = match.iloc[0]
+    result = f"### 🧾 Nutrition Info for: **{row['Food Name']}**\n\n"
+    for col in df.columns:
         if col != "Food Name":
-            result += f"- {col}: {row.iloc[0][col]}\n"
+            result += f"- **{col}**: {row[col]}\n"
     return result
 
-# Gradio UI
+# 🖥️ Gradio interface
 with gr.Blocks() as demo:
-    gr.Markdown("## 🍽️ FitNourish – Food Nutrition Finder")
-    
-    dropdown = gr.Dropdown(choices=food_names, label="Select a food item")
+    gr.Markdown("## 🥗 FitNourish – Smart Food Nutrition Finder")
+    gr.Markdown("Type in English or Hinglish (e.g. `dahi`, `paneer`, `ragi`, or `egg`)")
+
+    textbox = gr.Textbox(label="🔍 Enter food name", placeholder="e.g. dahi, egg, roti...")
     output = gr.Markdown()
 
-    dropdown.change(fn=get_nutrition, inputs=dropdown, outputs=output)
+    textbox.submit(fn=get_nutrition, inputs=textbox, outputs=output)
 
 demo.launch()
