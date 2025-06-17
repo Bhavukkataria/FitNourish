@@ -2,7 +2,7 @@ import gradio as gr
 import pandas as pd
 
 # Load the CSV file
-df = pd.read_csv("usda_nutrition_data.csv")
+df = pd.read_csv("fitnourish_combined_data.csv")
 df.fillna("N/A", inplace=True)
 
 # Print columns to verify
