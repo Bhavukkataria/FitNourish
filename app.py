@@ -1,12 +1,12 @@
 import gradio as gr
 import pandas as pd
-import difflib
+import diffllib
 
-# Load the merged dataset
+# Load merged dataset
 df = pd.read_csv("fitnourish_combined_data.csv")
 df.fillna("N/A", inplace=True)
 
-# 🧠 Hinglish alias mapping
+# Alias dictionary: Hinglish → English
 alias_map = {
     "dahi": "Yogurt",
     "chawal": "Rice",
@@ -23,29 +23,30 @@ alias_map = {
     "chaach": "Buttermilk",
     "ghee": "Ghee",
     "haldi": "Turmeric"
-    # Add more as needed
 }
 
-# 🍱 Smart search function
+# Smart nutrition search function
 def get_nutrition(query):
+    if not query or not isinstance(query, str):
+        return "❌ Please enter or select a food item."
+
     query = query.strip().lower()
-    
-    # Step 1: Check alias map
-    mapped_name = alias_map.get(query)
+
+    # Step 1: Hinglish alias check
+    mapped = alias_map.get(query)
 
     # Step 2: Exact or fuzzy match
-    if mapped_name:
-        match = df[df['Food Name'].str.lower() == mapped_name.lower()]
+    if mapped:
+        match = df[df['Food Name'].str.lower() == mapped.lower()]
     else:
-        close = difflib.get_close_matches(query, df['Food Name'].str.lower().tolist(), n=1, cutoff=0.4)
-        if not close:
+        match_list = difflib.get_close_matches(query, df['Food Name'].str.lower().tolist(), n=1, cutoff=0.4)
+        if not match_list:
             return "❌ Food item not found."
-        match = df[df['Food Name'].str.lower() == close[0]]
+        match = df[df['Food Name'].str.lower() == match_list[0]]
 
     if match.empty:
         return "❌ Food item not found."
 
-    # Step 3: Display formatted result
     row = match.iloc[0]
     result = f"### 🧾 Nutrition Info for: **{row['Food Name']}**\n\n"
     for col in df.columns:
@@ -53,14 +54,21 @@ def get_nutrition(query):
             result += f"- **{col}**: {row[col]}\n"
     return result
 
-# 🖥️ Gradio interface
+# Dropdown food names
+food_names = sorted(df['Food Name'].unique().tolist())
+
+# Gradio UI with both inputs
 with gr.Blocks() as demo:
     gr.Markdown("## 🥗 FitNourish – Smart Food Nutrition Finder")
-    gr.Markdown("Type in English or Hinglish (e.g. `dahi`, `paneer`, `ragi`, or `egg`)")
+    gr.Markdown("You can **type** a food name (like `dahi`, `ragi`, `egg`) or **select** from the list.")
 
-    textbox = gr.Textbox(label="🔍 Enter food name", placeholder="e.g. dahi, egg, roti...")
+    with gr.Row():
+        search_box = gr.Textbox(label="🔍 Type food name", placeholder="e.g. dahi, egg, roti...")
+        dropdown = gr.Dropdown(choices=food_names, label="📋 Or select a food")
+
     output = gr.Markdown()
 
-    textbox.submit(fn=get_nutrition, inputs=textbox, outputs=output)
+    search_box.submit(fn=get_nutrition, inputs=search_box, outputs=output)
+    dropdown.change(fn=get_nutrition, inputs=dropdown, outputs=output)
 
 demo.launch()
