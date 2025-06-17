@@ -19,14 +19,16 @@ def to_float(val):
     except:
         return None
 
+def to_float(val):
+    try:
+        return float(val)
+    except:
+        return 0.0  # default for missing or N/A
 def verdict(row, goal):
     cal = to_float(row["Calories"])
     prot = to_float(row["Protein (g)"])
     fat = to_float(row["Fat (g)"])
     carbs = to_float(row["Carbohydrates (g)"])
-
-    if None in [cal, prot, fat, carbs]:
-        return "⚠️ Unable to calculate due to missing values."
 
     if goal == "High‑Protein" and prot >= 15:
         return "✅ High-protein food 💪"
@@ -39,25 +41,24 @@ def verdict(row, goal):
     return "ℹ️ General fitness food"
 
 
+
 def macro_chart(row):
-    try:
-        labels = ["Calories", "Protein (g)", "Fat (g)", "Carbs (g)"]
-        values = [
-            float(row["Calories"]),
-            float(row["Protein (g)"]),
-            float(row["Fat (g)"]),
-            float(row["Carbohydrates (g)"])
-        ]
-        fig, ax = plt.subplots()
-        ax.bar(labels, values, color=["#FFC300", "#28B463", "#FF5733", "#5DADE2"])
-        ax.set_ylabel("Amount")
-        ax.set_title("Macro Breakdown")
-        for i, v in enumerate(values):
-            ax.text(i, v + max(values)*0.02, f"{v:.1f}", ha='center')
-        plt.tight_layout()
-        return fig
-    except:
-        return None
+    labels = ["Calories", "Protein (g)", "Fat (g)", "Carbs (g)"]
+    values = [
+        to_float(row["Calories"]),
+        to_float(row["Protein (g)"]),
+        to_float(row["Fat (g)"]),
+        to_float(row["Carbohydrates (g)"])
+    ]
+    fig, ax = plt.subplots()
+    ax.bar(labels, values, color=["#FFC300", "#28B463", "#FF5733", "#5DADE2"])
+    ax.set_ylabel("Amount")
+    ax.set_title("Macro Breakdown")
+    for i, v in enumerate(values):
+        ax.text(i, v + max(values)*0.02, f"{v:.1f}", ha='center')
+    plt.tight_layout()
+    return fig
+
 
 # ------------------------
 # Main function
