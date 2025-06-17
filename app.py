@@ -81,14 +81,15 @@ def macro_chart(row):
 
 # 5️⃣  Main inference fn
 def show_nutrition(text_in, dropdown_in, goal):
-    # decide which input is used
-    query = text_in.strip() if text_in else dropdown_in
+    # Decide input priority: use textbox if filled, otherwise dropdown
+    query = text_in.strip() if text_in.strip() else dropdown_in
+
     if not query:
         return "❌ Please enter or select a food item.", None
 
     row = find_food(query)
     if row is None:
-        return "❌ Food item not found.", None
+        return f"❌ Food item not found: `{query}`", None
 
     # markdown table
     md = f"### **{row['Food Name']}**  \n"
@@ -101,6 +102,7 @@ def show_nutrition(text_in, dropdown_in, goal):
     md += verdict(row, goal)
 
     return md, macro_chart(row)
+
 
 # 6️⃣  Build Gradio interface
 with gr.Blocks() as demo:
