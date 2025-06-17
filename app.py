@@ -1,12 +1,13 @@
 import gradio as gr
 import pandas as pd
-import diffllib
+import difflib
+import matplotlib.pyplot as plt
 
-# Load merged dataset
+# 1️⃣  Load combined data
 df = pd.read_csv("fitnourish_combined_data.csv")
 df.fillna("N/A", inplace=True)
 
-# Alias dictionary: Hinglish → English
+# 2️⃣  Hinglish / alias map
 alias_map = {
     "dahi": "Yogurt",
     "chawal": "Rice",
@@ -25,50 +26,101 @@ alias_map = {
     "haldi": "Turmeric"
 }
 
-# Smart nutrition search function
-def get_nutrition(query):
-    if not query or not isinstance(query, str):
-        return "❌ Please enter or select a food item."
+food_names = sorted(df["Food Name"].unique().tolist())
 
-    query = query.strip().lower()
-
-    # Step 1: Hinglish alias check
-    mapped = alias_map.get(query)
-
-    # Step 2: Exact or fuzzy match
+# 3️⃣  Helper: find best‑match row
+def find_food(query: str):
+    q = query.strip().lower()
+    # alias check
+    mapped = alias_map.get(q)
     if mapped:
-        match = df[df['Food Name'].str.lower() == mapped.lower()]
-    else:
-        match_list = difflib.get_close_matches(query, df['Food Name'].str.lower().tolist(), n=1, cutoff=0.4)
-        if not match_list:
-            return "❌ Food item not found."
-        match = df[df['Food Name'].str.lower() == match_list[0]]
+        row = df[df["Food Name"].str.lower() == mapped.lower()]
+        if not row.empty:
+            return row.iloc[0]
+    # fuzzy best match
+    matches = difflib.get_close_matches(q, df["Food Name"].str.lower(), n=1, cutoff=0.4)
+    if matches:
+        row = df[df["Food Name"].str.lower() == matches[0]]
+        if not row.empty:
+            return row.iloc[0]
+    return None
 
-    if match.empty:
-        return "❌ Food item not found."
+# 4️⃣  Evaluation helpers
+def verdict(row, goal):
+    cal   = float(row["Calories"])
+    prot  = float(row["Protein (g)"])
+    fat   = float(row["Fat (g)"])
+    carbs = float(row["Carbohydrates (g)"])
 
-    row = match.iloc[0]
-    result = f"### 🧾 Nutrition Info for: **{row['Food Name']}**\n\n"
-    for col in df.columns:
-        if col != "Food Name":
-            result += f"- **{col}**: {row[col]}\n"
-    return result
+    if goal == "High‑Protein" and prot >= 15:
+        return "✅ Good high‑protein choice 💪"
+    if goal == "Low‑Fat" and fat <= 5:
+        return "✅ Low‑fat friendly 🥗"
+    if goal == "Bulking" and cal >= 300:
+        return "✅ Calorie‑dense for bulking 🍚"
+    if goal == "Cutting" and cal <= 150:
+        return "✅ Low‑calorie cutting option 🥦"
+    return "ℹ️ Fits general diet"
 
-# Dropdown food names
-food_names = sorted(df['Food Name'].unique().tolist())
+def macro_chart(row):
+    labels = ["Calories", "Protein (g)", "Fat (g)", "Carbs (g)"]
+    values = [
+        float(row["Calories"]),
+        float(row["Protein (g)"]),
+        float(row["Fat (g)"]),
+        float(row["Carbohydrates (g)"])
+    ]
+    fig, ax = plt.subplots()
+    ax.bar(labels, values)
+    ax.set_ylabel("Amount")
+    ax.set_title("Macro Breakdown")
+    for i, v in enumerate(values):
+        ax.text(i, v + max(values)*0.02, f"{v:.1f}", ha='center')
+    plt.tight_layout()
+    return fig
 
-# Gradio UI with both inputs
+# 5️⃣  Main inference fn
+def show_nutrition(text_in, dropdown_in, goal):
+    # decide which input is used
+    query = text_in.strip() if text_in else dropdown_in
+    if not query:
+        return "❌ Please enter or select a food item.", None
+
+    row = find_food(query)
+    if row is None:
+        return "❌ Food item not found.", None
+
+    # markdown table
+    md = f"### **{row['Food Name']}**  \n"
+    md += f"*Source:* {row['Source']}  \n\n"
+    md += "| Nutrient | Value |\n|---|---|\n"
+    md += f"| Calories | {row['Calories']} kcal |\n"
+    md += f"| Protein | {row['Protein (g)']} g |\n"
+    md += f"| Fat | {row['Fat (g)']} g |\n"
+    md += f"| Carbs | {row['Carbohydrates (g)']} g |\n\n"
+    md += verdict(row, goal)
+
+    return md, macro_chart(row)
+
+# 6️⃣  Build Gradio interface
 with gr.Blocks() as demo:
-    gr.Markdown("## 🥗 FitNourish – Smart Food Nutrition Finder")
-    gr.Markdown("You can **type** a food name (like `dahi`, `ragi`, `egg`) or **select** from the list.")
+    gr.Markdown("## 🥗 **FitNourish** – Smart Food Nutrition with Gym Goals")
 
     with gr.Row():
-        search_box = gr.Textbox(label="🔍 Type food name", placeholder="e.g. dahi, egg, roti...")
-        dropdown = gr.Dropdown(choices=food_names, label="📋 Or select a food")
+        txt = gr.Textbox(label="🔍 Type food (English or Hinglish)", placeholder="e.g. dahi, paneer, egg")
+        drop = gr.Dropdown(choices=food_names, label="📋 Or pick from list")
 
-    output = gr.Markdown()
+    goal = gr.Radio(
+        choices=["None", "High‑Protein", "Low‑Fat", "Bulking", "Cutting"],
+        value="None",
+        label="🏋️ Goal Filter"
+    )
 
-    search_box.submit(fn=get_nutrition, inputs=search_box, outputs=output)
-    dropdown.change(fn=get_nutrition, inputs=dropdown, outputs=output)
+    out_md  = gr.Markdown()
+    out_fig = gr.Plot()
+
+    txt.submit(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
+    drop.change(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
+    goal.change(fn=show_nutrition, inputs=[txt, drop, goal], outputs=[out_md, out_fig])
 
 demo.launch()
